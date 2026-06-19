@@ -9,6 +9,7 @@ import { Command } from 'commander';
 import { connect, disconnect, getStatus, isConfigured } from './auth.js';
 import { CopilotClient } from './client.js';
 import { createProxyServer } from './server/http.js';
+import { getAvailablePort } from '@aprovan/devtools/ports';
 
 const program = new Command();
 
@@ -125,12 +126,13 @@ program
 program
   .command('serve')
   .description('Start the OpenAI-compatible proxy server')
-  .option('-p, --port <port>', 'Port to listen on', '6433')
+  .option('-p, --port <port>', 'Port to listen on (auto-finds available if in use)', '6433')
   .option('-h, --host <host>', 'Host to bind to', '127.0.0.1')
   .option('-v, --verbose', 'Enable verbose logging', false)
+  .option('--strict', 'Fail if the specified port is in use', false)
   .action(async (options) => {
     try {
-      const port = parseInt(options.port, 10);
+      let port = parseInt(options.port, 10);
       const host = options.host;
       const verbose = options.verbose;
 
@@ -138,6 +140,11 @@ program
         console.error('Not connected to GitHub Copilot.');
         console.error('Run: copilot-proxy connect');
         process.exit(1);
+      }
+
+      // Auto-find available port unless --strict
+      if (!options.strict) {
+        port = await getAvailablePort(port);
       }
 
       console.log('Starting Copilot proxy server...\n');
